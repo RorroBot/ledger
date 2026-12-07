@@ -34,9 +34,21 @@ const ICONS = {
 };
 const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-/* colours for category / account chips */
-const CHIP_COLORS = ['#5f7d8a', '#6b7f5e', '#7a6a8f', '#9a7b4f', '#8a6d5c', '#6f8a7a',
-  '#8f6b6b', '#5d7380', '#7d7a58', '#6a6f8a', '#8b7355', '#5c7a6b'];
+/* ---------- colours for category / account chips ---------- */
+/** HSL (h in degrees, s/l in 0–1) → #rrggbb. */
+function hslToHex(h, s, l) {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n) => {
+    const k = (n + h / 30) % 12;
+    const c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * c).toString(16).padStart(2, '0');
+  };
+  return '#' + f(0) + f(8) + f(4);
+}
+
+/** 24 muted hues, evenly spaced — the quick picks in the colour sheet. */
+const CHIP_COLORS = Array.from({ length: 24 }, (_, i) => hslToHex(i * 15, 0.42, 0.45));
+
 const isHexColor = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
 const fallbackColor = (id) => CHIP_COLORS[(Math.max(1, Number(id) || 1) - 1) % CHIP_COLORS.length];
 const categoryColor = (id) => {
@@ -47,6 +59,14 @@ const accountColor = (id) => {
   const c = (accountOf(id) || {}).color;
   return isHexColor(c) ? c : fallbackColor(id);
 };
+
+/** A random preset colour, skipping the ones already in use. */
+function randomChipColor(taken) {
+  const used = new Set((taken || []).filter(isHexColor).map((c) => c.toLowerCase()));
+  const free = CHIP_COLORS.filter((c) => !used.has(c.toLowerCase()));
+  const pool = free.length ? free : CHIP_COLORS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 const colorOf = categoryColor;
 
 /* ============================== themes ============================== */
@@ -439,7 +459,10 @@ async function seedIfNeeded() {
     const r = s.accounts.add({ name: 'Cash', currency: 'CLP', pos: 0, color: CHIP_COLORS[0] });
     r.onsuccess = () => s.settings.put({ key: 'defaultAccountId', value: r.result });
     DEFAULT_CATEGORIES.forEach(([name, kind], i) => s.categories.add({
-      name, kind, pos: i, color: CHIP_COLORS[i % CHIP_COLORS.length],
+      name,
+      kind,
+      pos: i,
+      color: hslToHex((i * 360) / DEFAULT_CATEGORIES.length, 0.42, 0.45),
     }));
     s.settings.put({ key: 'seeded', value: true });
   });
@@ -1377,11 +1400,36 @@ function openFilterCategories() {
 /* ============================== category + account sheets ============================== */
 
 function colorPicker(selected) {
+  const custom = isHexColor(selected) && !CHIP_COLORS.includes(selected);
   return `<div class="grp" style="margin-top:18px"><span class="k">Colour</span>
     <div class="swatches">
       ${CHIP_COLORS.map((hex) => `<button class="swatch ${hex === selected ? 'on' : ''}" style="background:${hex}" data-color="${hex}" aria-label="Colour ${hex}"></button>`).join('')}
     </div>
+    <label class="customrow">
+      <span class="ctext">Custom colour${custom ? ' · ' + selected : ''}</span>
+      <input type="color" class="colorinput" data-color-native value="${isHexColor(selected) ? selected : '#6b7f5e'}" aria-label="Custom colour">
+    </label>
   </div>`;
+}
+
+/** Swatch grid + native picker → one setter. */
+function wireColorPicker(getColor, setColor) {
+  const mark = (hex) => {
+    const preset = CHIP_COLORS.includes(hex);
+    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === hex));
+    const native = $('[data-color-native]', sheetEl);
+    if (native) native.value = isHexColor(hex) ? hex : '#6b7f5e';
+    const row = $('.customrow', sheetEl);
+    if (row) row.classList.toggle('on', !preset);
+    const text = $('.ctext', sheetEl);
+    if (text) text.textContent = preset ? 'Custom colour' : 'Custom colour · ' + hex;
+  };
+  $$('[data-color]', sheetEl).forEach((b) => {
+    b.onclick = () => { setColor(b.dataset.color); mark(b.dataset.color); };
+  });
+  const native = $('[data-color-native]', sheetEl);
+  if (native) native.oninput = () => { setColor(native.value); mark(native.value); };
+  return mark;
 }
 
 function openCategory(id) {
@@ -1403,10 +1451,7 @@ function openCategory(id) {
 
   const nameInput = $('#catName', sheetEl);
   nameInput.oninput = () => { c.name = nameInput.value; };
-  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
-    c.color = b.dataset.color;
-    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === c.color));
-  });
+  wireColorPicker(() => c.color, (hex) => { c.color = hex; });
   const commit = async () => {
     const name = String(c.name || '').trim();
     const clash = S.categories.some((x) => x.id !== id && x.kind === c.kind && x.name.toLowerCase() === name.toLowerCase());
@@ -1462,6 +1507,7 @@ function openCategory(id) {
 
 function openAccount(id) {
   if (!id) {
+    const picked0 = randomChipColor(S.accounts.map((a) => a.color));
     openSheet(`
       <div class="grab"></div>
       <div class="shead"><h2>New account</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
@@ -1471,16 +1517,13 @@ function openAccount(id) {
           ${money.CURRENCIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
         </select>
       </div>
-      ${colorPicker(CHIP_COLORS[S.accounts.length % CHIP_COLORS.length])}
+      ${colorPicker(picked0)}
       <button class="btn primary" id="acSave" disabled>Add account</button>
       <p class="fine">Currency cannot be changed later.</p>`);
     const name = $('#acName', sheetEl);
     const save = $('#acSave', sheetEl);
-    let picked = CHIP_COLORS[S.accounts.length % CHIP_COLORS.length];
-    $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
-      picked = b.dataset.color;
-      $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === picked));
-    });
+    let picked = picked0;
+    wireColorPicker(() => picked, (hex) => { picked = hex; });
     name.oninput = () => { save.disabled = !name.value.trim(); };
     save.onclick = async () => {
       const value = name.value.trim();
@@ -1513,10 +1556,7 @@ function openAccount(id) {
 
   const nameInput = $('#acName', sheetEl);
   nameInput.oninput = () => { a.name = nameInput.value; };
-  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
-    a.color = b.dataset.color;
-    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === a.color));
-  });
+  wireColorPicker(() => a.color, (hex) => { a.color = hex; });
   $('.xbtn', sheetEl).onclick = async () => {
     const name = String(a.name || '').trim();
     if (!name || S.accounts.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) {
@@ -1545,6 +1585,7 @@ function openAccount(id) {
 }
 
 function openAddCategory() {
+  const picked0 = randomChipColor(S.categories.map((c) => c.color));
   openSheet(`
     <div class="grab"></div>
     <div class="shead"><h2>New category</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
@@ -1555,15 +1596,12 @@ function openAddCategory() {
         <option value="income" ${S.catKind === 'income' ? 'selected' : ''}>Income</option>
       </select>
     </div>
-    ${colorPicker(CHIP_COLORS[S.categories.length % CHIP_COLORS.length])}
+    ${colorPicker(picked0)}
     <button class="btn primary" id="ncSave" disabled>Add category</button>`);
   const name = $('#ncName', sheetEl);
   const save = $('#ncSave', sheetEl);
-  let picked = CHIP_COLORS[S.categories.length % CHIP_COLORS.length];
-  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
-    picked = b.dataset.color;
-    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === picked));
-  });
+  let picked = picked0;
+  wireColorPicker(() => picked, (hex) => { picked = hex; });
   name.oninput = () => { save.disabled = !name.value.trim(); };
   $$('[data-close], .xbtn', sheetEl).forEach((b) => b.onclick = () => { closeSheet(); render(); });
   save.onclick = async () => {
