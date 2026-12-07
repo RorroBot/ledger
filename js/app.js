@@ -307,6 +307,12 @@ function chipOn(hex) {
   return `--chip:${base};--chip-bg:${base};--chip-ink:${luminance(base) > 0.62 ? '#141414' : '#ffffff'}`;
 }
 
+/** Repaint a chip in place — class alone is not enough, the colours are inline vars. */
+function paintChip(el, hex, on) {
+  el.classList.toggle('on', on);
+  el.setAttribute('style', on ? chipOn(hex) : chipVars(hex));
+}
+
 /* ---------- dates ---------- */
 
 const TODAY = (() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; })();
@@ -1118,8 +1124,22 @@ function openEntry(arg, initialType) {
     wire();
     sync();
     sheetEl.scrollTop = y;
-    const el = st.type === 'transfer' ? $('#fromAmt', sheetEl) : $('#amountIn', sheetEl);
-    if (el) el.focus({ preventScroll: true });
+  };
+
+  /** The currency changed under the amount field: symbol, code, keyboard, text. */
+  const applyCurrency = () => {
+    const cur = activeCurrency(st);
+    const c = money.CUR[cur] || money.CUR.CLP;
+    const sym = $('#asym', sheetEl);
+    if (sym) sym.textContent = c.symbol;
+    const code = $('#acur', sheetEl);
+    if (code) code.textContent = cur;
+    const inp = $('#amountIn', sheetEl);
+    if (inp) {
+      inp.setAttribute('inputmode', c.exp > 0 ? 'decimal' : 'numeric');
+      inp.value = money.groupRaw(st.raw, cur);
+      fitAmount(inp);
+    }
   };
 
   const sync = () => {
@@ -1149,6 +1169,8 @@ function openEntry(arg, initialType) {
       }
       st.type = t;
       redraw();
+      const el = st.type === 'transfer' ? $('#fromAmt', sheetEl) : $('#amountIn', sheetEl);
+      if (el) el.focus({ preventScroll: true });
     });
 
     const amountIn = $('#amountIn', sheetEl);
@@ -1193,12 +1215,20 @@ function openEntry(arg, initialType) {
       const next = Number(b.dataset.acct);
       if (accountCurrency(next) !== accountCurrency(st.accountId)) st.raw = '';
       st.accountId = next;
-      redraw();
+      $$('[data-acct]', sheetEl).forEach((x) => {
+        const id = Number(x.dataset.acct);
+        paintChip(x, accountColor(id), id === st.accountId);
+      });
+      applyCurrency();
+      sync();
     });
 
     $$('[data-cat]', sheetEl).forEach((b) => b.onclick = () => {
       st.categoryId = Number(b.dataset.cat);
-      $$('[data-cat]', sheetEl).forEach((x) => x.classList.toggle('on', Number(x.dataset.cat) === st.categoryId));
+      $$('[data-cat]', sheetEl).forEach((x) => {
+        const id = Number(x.dataset.cat);
+        paintChip(x, categoryColor(id), id === st.categoryId);
+      });
       sync();
     });
 
