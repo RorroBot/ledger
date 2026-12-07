@@ -1,6 +1,6 @@
-﻿/* Expense Tracker v2 — styles (design settled in the mockup) */
+/* Expense Tracker v2.1 — the design settled in design/mockup_alt.html */
 /* ============================================================
-   Quiet ledger v2 â€” design mockup (throwaway, not the app)
+   Quiet ledger v2 — design mockup (throwaway, not the app)
    ============================================================ */
 :root{
   --bg:#f7f5f0;
@@ -320,4 +320,211 @@ input,select{font:inherit;color:inherit;background:none;border:0;padding:0;min-w
 
 @media (prefers-reduced-motion:reduce){
   *{transition-duration:.001ms!important;animation-duration:.001ms!important}
+}
+
+/* ============================================================
+   v2.1 — larger type (screen and panel titles excepted),
+   coloured category/account chips, themed rows.
+   ============================================================ */
+body{font-size:16px}
+.rtitle{font-size:16px}
+.ramt{font-size:16px}
+.rmeta{font-size:11px}
+.day{font-size:16px}
+.sumcol .v{font-size:16.5px}
+.k{font-size:11.5px}
+.fine{font-size:12.5px}
+.cardtitle{font-size:17.5px}
+.sect{font-size:12px}
+.chip{font-size:14.5px}
+.abig{font-size:42px}
+.key{font-size:22px}
+.tab{font-size:11px}
+.dname{font-size:16px}
+.dsub{font-size:13px}
+.lrow{font-size:16px}
+.balname{font-size:15.5px}
+.balamt{font-size:16px}
+.bname{font-size:15px}
+.bamt{font-size:15.5px}
+.legend .lgn{font-size:14.5px}
+.legend .lgv{font-size:15px}
+.legend .lgp{font-size:12.5px}
+.btn{font-size:16px}
+.shead h2{font-size:18px}
+.mlabel{font-size:14.5px}
+.mrow input{font-size:15px}
+.range{font-size:12.5px}
+.seg button{font-size:14px}
+.empty{font-size:15px}
+.more{font-size:14px}
+.moreinfo{font-size:12.5px}
+.rk,.rc,.tk,.tc{font-size:11px}
+.rn{font-size:15px}
+.tv{font-size:20px}
+
+/* ---------- row: chip + description, then account chip ---------- */
+.row{min-height:66px;padding:12px 2px}
+.rtop{display:flex;align-items:center;gap:9px;min-width:0}
+.rtop .rtitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rbot{display:flex;align-items:center;gap:6px;margin-top:6px;min-width:0}
+.cat,.acct{
+  display:inline-flex;align-items:center;flex:0 0 auto;max-width:100%;
+  border-radius:7px;padding:2px 9px;font-weight:600;letter-spacing:.01em;
+  background:var(--chip-bg);color:var(--chip);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.cat{max-width:58%;font-size:13px}
+.acct{font-size:12.5px;font-weight:500}
+
+/* ---------- coloured chips in sheets ---------- */
+.chip.colored{border-color:transparent;background:var(--chip-bg);color:var(--chip);font-weight:600}
+.chip.colored.on{background:var(--chip-bg);color:var(--chip-ink)}
+
+/* ---------- colour picker ---------- */
+input.swatch{
+  width:40px;height:34px;flex:0 0 auto;margin-left:auto;
+  border:1px solid var(--hair);border-radius:9px;padding:0;background:none;cursor:pointer;
+}
+input.swatch::-webkit-color-swatch-wrapper{padding:3px}
+input.swatch::-webkit-color-swatch{border:0;border-radius:6px}
+
+/* ---------- theme picker ---------- */
+.theme-row{display:flex;align-items:center;gap:12px;width:100%;padding:15px 0;border-bottom:1px solid var(--hair)}
+.theme-row:last-child{border-bottom:0}
+.theme-name{flex:1;font-size:16px;text-align:left}
+.theme-swatch{width:70px;height:32px;border-radius:9px;border:1px solid;display:flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto}
+.theme-swatch .dot{width:13px;height:13px;border-radius:50%;border:1px solid transparent;display:block}
+.theme-check{width:18px;display:grid;place-items:center;color:var(--accent)}
+.theme-row.on .theme-name{font-weight:600}
+
+/* ---------- filter pills ---------- */
+.filterpill{padding-left:10px;padding-right:9px;gap:7px}
+.filterpill .ico.s{width:15px;height:15px;opacity:.8}
+.filterpill .caret{width:13px;height:13px;opacity:.5}
+.filterpill.on .caret{opacity:.75}
+
+/* ---------- alt ledger: a statement per day ---------- */
+.daylabel{margin-top:26px}
+.daycard{padding:2px 16px}
+.trow{
+  display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;
+  padding:13px 0;border:0;border-bottom:1px solid var(--hair);background:none;
+  text-align:left;cursor:pointer;
+}
+.trow:last-child{border-bottom:0}
+.trow:active{opacity:.72}
+.tmain{display:flex;flex-direction:column;gap:7px;min-width:0}
+.ttitle{font-size:16px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tsub{display:flex;gap:6px;min-width:0}
+.tside{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:0 0 auto}
+.tval{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.tcur{font-size:11px;font-weight:600;letter-spacing:.06em;color:var(--ink3)}
+
+/* ============================================================
+   v2.2 — a further step up in type size, everywhere.
+   ============================================================ */
+body{font-size:18px}
+.screenhead h1{font-size:28px}
+.subhead h1{font-size:20px}
+.shead h2{font-size:20px}
+.cardtitle{font-size:19px}
+.range{font-size:13.5px}
+.k{font-size:12.5px}
+.sect{font-size:13px}
+.fine{font-size:13.5px}
+.chip{font-size:16px}
+.seg button{font-size:15.5px}
+.filterpill .ico.s{width:16px;height:16px}
+.filterpill .caret{width:14px;height:14px}
+.empty{font-size:16px}
+.more{font-size:15.5px}
+.moreinfo{font-size:13.5px}
+.tab{font-size:12px}
+.tab .ico{width:23px;height:23px}
+
+.sumcol .v{font-size:18px}
+.bname{font-size:16.5px}
+.bamt{font-size:17px}
+.legend .lgn{font-size:15.5px}
+.legend .lgv{font-size:16.5px}
+.legend .lgp{font-size:13.5px}
+
+.dname{font-size:17.5px}
+.dsub{font-size:14.5px}
+.lrow{font-size:17.5px}
+.balname{font-size:17px}
+.balamt{font-size:18px}
+.btn{font-size:17.5px}
+
+.mlabel{font-size:16px}
+.mrow input,.mrow select{font-size:16.5px}
+.rn{font-size:17px}
+.rk,.rc,.tk,.tc{font-size:12px}
+.tv{font-size:22px}
+.abig{font-size:46px}
+.key{font-size:24px}
+
+/* alt ledger rows — same weight as the total line in Balances */
+.ttitle{font-size:18px;font-weight:600}
+.tval{font-size:18px}
+.tcur{font-size:12px}
+.cat{font-size:14.5px}
+.acct{font-size:14px;font-weight:600}
+.trow .cat,.trow .acct{font-weight:600}
+.theme-name{font-size:17.5px}
+.dh-k{font-size:12px}
+.dh-v{font-size:18px}
+
+/* selector pills: normal until chosen, bold once selected */
+.chip.colored{font-weight:400}
+.chip.colored.on{font-weight:600}
+.filterpill{font-weight:400}
+.filterpill.on{font-weight:600}
+
+/* ---------- native amount fields (system keyboard, no on-screen pad) ---------- */
+.abig{
+  flex:0 0 auto;min-width:1ch;width:auto;border:0;background:none;padding:0;
+  text-align:right;
+}
+.abig:focus{outline:none}
+.abig::placeholder{color:inherit;opacity:1}
+.tinput{
+  width:100%;border:0;background:none;padding:0;text-align:right;
+  font-size:20px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;
+}
+.tinput:focus{outline:none}
+.tamt{padding:9px 11px 10px}
+
+/* ---------- date & time row: label left, value right, native picker underneath ---------- */
+.mrowdate{position:relative}
+.mrowdate input[type=datetime-local]{
+  position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer;
+}
+.mrowdate .mval{
+  margin-left:auto;font-size:16.5px;color:var(--ink2);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+
+/* ---------- app-only bits ---------- */
+.errlist{
+  font:12px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space:pre-wrap;word-break:break-word;
+  background:var(--surface2);border:1px solid var(--hair);border-radius:12px;
+  padding:12px 14px;max-height:46vh;overflow:auto;margin:4px 0 0;color:var(--ink2);
+}
+
+/* ---------- colour swatch picker ---------- */
+.swatches{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.swatch{
+  width:34px;height:34px;border-radius:50%;border:0;padding:0;cursor:pointer;
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);
+}
+.swatch.on{box-shadow:0 0 0 3px var(--surface),0 0 0 5px var(--ink2)}
+.dname .sw{margin-right:8px}
+
+/* ---------- meta value (read-only rows in sheets) ---------- */
+.mrow .mv{
+  font-size:16.5px;color:var(--ink2);margin-left:auto;
+  font-variant-numeric:tabular-nums;white-space:nowrap;
 }

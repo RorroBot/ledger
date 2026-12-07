@@ -6,7 +6,7 @@ import * as db from './db.js';
 import * as backup from './backup.js';
 import { buildXlsx } from './xlsx.js';
 
-const APP_VERSION = 'v2.0';
+const APP_VERSION = 'v2.1';
 const BUILD = '20261206';
 
 /* ============================== helpers ============================== */
@@ -28,12 +28,264 @@ const ICONS = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  wallet: '<rect x="3.5" y="6.5" width="17" height="12" rx="2.5"/><path d="M16 12.5h2"/>',
+  tag: '<path d="M4 4h7l9 9-7 7-9-9z"/><circle cx="8.2" cy="8.2" r="1.3"/>',
+  caret: '<path d="M6 9.5l6 6 6-6"/>',
 };
 const icon = (n, cls = '') => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;
 
-const PALETTE = ['#3f7f6b', '#b85c4a', '#d8a13f', '#5b7fb0', '#8a6ba8', '#5f9160',
-  '#b8783f', '#4f8fa3', '#a95c7d', '#7f8b45', '#96674f', '#5c6b7f'];
-const colorOf = (id) => PALETTE[(Math.max(1, Number(id) || 1) - 1) % PALETTE.length];
+/* colours for category / account chips */
+const CHIP_COLORS = ['#5f7d8a', '#6b7f5e', '#7a6a8f', '#9a7b4f', '#8a6d5c', '#6f8a7a',
+  '#8f6b6b', '#5d7380', '#7d7a58', '#6a6f8a', '#8b7355', '#5c7a6b'];
+const isHexColor = (v) => /^#[0-9a-f]{6}$/i.test(String(v || ''));
+const fallbackColor = (id) => CHIP_COLORS[(Math.max(1, Number(id) || 1) - 1) % CHIP_COLORS.length];
+const categoryColor = (id) => {
+  const c = (categoryOf(id) || {}).color;
+  return isHexColor(c) ? c : fallbackColor(id);
+};
+const accountColor = (id) => {
+  const c = (accountOf(id) || {}).color;
+  return isHexColor(c) ? c : fallbackColor(id);
+};
+const colorOf = categoryColor;
+
+/* ============================== themes ============================== */
+/* Muted palettes; the money colours stay put so amounts never clash. */
+const THEMES = {
+  paper: {
+    name: 'Paper',
+    light: {
+      bg: '#f7f5f0', page: '#e9e5db', surface: '#fffdf9', surface2: '#efebe2', key: '#f3efe7', daybar: '#ffffff',
+      ink: '#1a1713', ink2: '#6e675b', ink3: '#8c8272', hair: '#e7e2d6',
+      accent: '#2f5a4c', 'accent-ink': '#fffdf9', 'accent-soft': '#e6eeea',
+      bar: '#c0b6a0', 'bar-in': '#8dbfa4',
+    },
+    dark: {
+      bg: '#141310', page: '#0b0a08', surface: '#1c1a16', surface2: '#272420', key: '#241f1a', daybar: '#2b2722',
+      ink: '#f4f0e7', ink2: '#a9a093', ink3: '#8b8377', hair: '#2d2923',
+      accent: '#93c3b1', 'accent-ink': '#0e2019', 'accent-soft': '#1e2b26',
+      bar: '#4c463a', 'bar-in': '#356656',
+    },
+  },
+  slate: {
+    name: 'Slate',
+    light: {
+      bg: '#f3f5f7', page: '#e4e8ed', surface: '#ffffff', surface2: '#e8edf2', key: '#eef2f6', daybar: '#ffffff',
+      ink: '#182028', ink2: '#5d6b7a', ink3: '#8494a3', hair: '#dce2e9',
+      accent: '#3f5b73', 'accent-ink': '#ffffff', 'accent-soft': '#e3eaf1',
+      bar: '#b9c4cf', 'bar-in': '#93b7ad',
+    },
+    dark: {
+      bg: '#0f1418', page: '#080b0e', surface: '#171d23', surface2: '#222a32', key: '#1d242b', daybar: '#262f38',
+      ink: '#e9eef3', ink2: '#9aa8b6', ink3: '#71818f', hair: '#28313a',
+      accent: '#8fb0c7', 'accent-ink': '#0b1218', 'accent-soft': '#1b252d',
+      bar: '#3f4a56', 'bar-in': '#2f5a52',
+    },
+  },
+  sand: {
+    name: 'Sand',
+    light: {
+      bg: '#f8f4ec', page: '#ece5d7', surface: '#fffdf7', surface2: '#f1ead9', key: '#f5efdf', daybar: '#ffffff',
+      ink: '#241d14', ink2: '#6f6353', ink3: '#93866f', hair: '#e9dfcc',
+      accent: '#7a5c33', 'accent-ink': '#fffdf7', 'accent-soft': '#f0e8d8',
+      bar: '#c9b998', 'bar-in': '#a8bf94',
+    },
+    dark: {
+      bg: '#171310', page: '#0d0a08', surface: '#1f1a15', surface2: '#2a231b', key: '#241d16', daybar: '#2e261c',
+      ink: '#f3ece0', ink2: '#b3a691', ink3: '#8a7d68', hair: '#322a20',
+      accent: '#c9a877', 'accent-ink': '#1a1309', 'accent-soft': '#2a2218',
+      bar: '#4f4534', 'bar-in': '#3d5741',
+    },
+  },
+  sage: {
+    name: 'Sage',
+    light: {
+      bg: '#f4f6f1', page: '#e6e9e0', surface: '#fdfefb', surface2: '#e9ede2', key: '#eef1e7', daybar: '#ffffff',
+      ink: '#1a2117', ink2: '#616c59', ink3: '#8a937e', hair: '#dee4d6',
+      accent: '#4c6b4a', 'accent-ink': '#ffffff', 'accent-soft': '#e5ecdf',
+      bar: '#bfc9b1', 'bar-in': '#8fb79a',
+    },
+    dark: {
+      bg: '#11150f', page: '#0a0d08', surface: '#191f16', surface2: '#232b1f', key: '#1d2419', daybar: '#28311f',
+      ink: '#eef2e8', ink2: '#a3ad97', ink3: '#7c8770', hair: '#29321f',
+      accent: '#9dbf94', 'accent-ink': '#0d150a', 'accent-soft': '#1f2a19',
+      bar: '#414c37', 'bar-in': '#35583b',
+    },
+  },
+  clay: {
+    name: 'Clay',
+    light: {
+      bg: '#f9f4f1', page: '#ece2dc', surface: '#fffdfb', surface2: '#f2e8e2', key: '#f6ede8', daybar: '#ffffff',
+      ink: '#241a17', ink2: '#6f5d56', ink3: '#97837b', hair: '#e9dbd3',
+      accent: '#7c4f43', 'accent-ink': '#fffdfb', 'accent-soft': '#f1e4de',
+      bar: '#ccb5a8', 'bar-in': '#a9bfa4',
+    },
+    dark: {
+      bg: '#171210', page: '#0d0908', surface: '#201917', surface2: '#2b2220', key: '#241c19', daybar: '#2f2521',
+      ink: '#f5ebe6', ink2: '#b5a49c', ink3: '#8c7a72', hair: '#332824',
+      accent: '#c98f7c', 'accent-ink': '#1a0f0b', 'accent-soft': '#2b211d',
+      bar: '#4f413b', 'bar-in': '#3f5a42',
+    },
+  },
+  ink: {
+    name: 'Ink',
+    light: {
+      bg: '#f2f2f2', page: '#e2e2e2', surface: '#ffffff', surface2: '#e9e9e9', key: '#f0f0f0', daybar: '#ffffff',
+      ink: '#111111', ink2: '#5a5a5a', ink3: '#8a8a8a', hair: '#dedede',
+      accent: '#2b2b2b', 'accent-ink': '#ffffff', 'accent-soft': '#ececec',
+      bar: '#bdbdbd', 'bar-in': '#a8bfa4',
+    },
+    dark: {
+      bg: '#0d0d0d', page: '#050505', surface: '#161616', surface2: '#202020', key: '#1a1a1a', daybar: '#242424',
+      ink: '#f2f2f2', ink2: '#a0a0a0', ink3: '#757575', hair: '#262626',
+      accent: '#d0d0d0', 'accent-ink': '#0a0a0a', 'accent-soft': '#1d1d1d',
+      bar: '#3d3d3d', 'bar-in': '#35543a',
+    },
+  },
+  moss: {
+    name: 'Moss',
+    light: {
+      bg: '#f2f4ed', page: '#e4e7db', surface: '#fbfcf7', surface2: '#eaeee1', key: '#eff2e7', daybar: '#ffffff',
+      ink: '#1d2418', ink2: '#5f6b54', ink3: '#87917a', hair: '#dde3d1',
+      accent: '#55663f', 'accent-ink': '#fbfcf7', 'accent-soft': '#e6ecdb',
+      bar: '#bfc9ac', 'bar-in': '#92b48f',
+    },
+    dark: {
+      bg: '#12160f', page: '#0a0d08', surface: '#1a1f17', surface2: '#242b20', key: '#1e2419', daybar: '#293020',
+      ink: '#eef2e6', ink2: '#a5ae98', ink3: '#7e8771', hair: '#2a3320',
+      accent: '#a3bd8a', 'accent-ink': '#101508', 'accent-soft': '#202818',
+      bar: '#414a34', 'bar-in': '#35573a',
+    },
+  },
+  plum: {
+    name: 'Plum',
+    light: {
+      bg: '#f5f3f6', page: '#e8e4ea', surface: '#fdfbfe', surface2: '#ede8f0', key: '#f2eef4', daybar: '#ffffff',
+      ink: '#241f27', ink2: '#665d6d', ink3: '#8e8497', hair: '#e3dce8',
+      accent: '#6b5170', 'accent-ink': '#fdfbfe', 'accent-soft': '#eee6f0',
+      bar: '#c6b9cc', 'bar-in': '#a5bfa2',
+    },
+    dark: {
+      bg: '#141117', page: '#0b090e', surface: '#1c1820', surface2: '#262129', key: '#211c25', daybar: '#2b2530',
+      ink: '#f2ecf5', ink2: '#ada4b6', ink3: '#847b8f', hair: '#2e2836',
+      accent: '#b79bc0', 'accent-ink': '#150f18', 'accent-soft': '#241e2a',
+      bar: '#443c4c', 'bar-in': '#3b5540',
+    },
+  },
+  ocean: {
+    name: 'Ocean',
+    light: {
+      bg: '#eef3f4', page: '#dfe7e9', surface: '#fbfdfd', surface2: '#e5edee', key: '#ebf1f2', daybar: '#ffffff',
+      ink: '#16232a', ink2: '#5a6f77', ink3: '#83969d', hair: '#d7e2e4',
+      accent: '#35636b', 'accent-ink': '#fbfdfd', 'accent-soft': '#e0ebec',
+      bar: '#b3c6c9', 'bar-in': '#8fb5a8',
+    },
+    dark: {
+      bg: '#0d1416', page: '#060a0b', surface: '#151d20', surface2: '#1f292d', key: '#1a2326', daybar: '#232d31',
+      ink: '#e7f0f1', ink2: '#98aab0', ink3: '#6f8188', hair: '#243036',
+      accent: '#84b4bb', 'accent-ink': '#081215', 'accent-soft': '#182427',
+      bar: '#3a484d', 'bar-in': '#2f534c',
+    },
+  },
+  copper: {
+    name: 'Copper',
+    light: {
+      bg: '#f7f0ea', page: '#eadfd6', surface: '#fffbf8', surface2: '#f1e7df', key: '#f5ece5', daybar: '#ffffff',
+      ink: '#241a14', ink2: '#6d5a4e', ink3: '#968174', hair: '#e8d9cd',
+      accent: '#8a5a3c', 'accent-ink': '#fffbf8', 'accent-soft': '#f2e4da',
+      bar: '#ccb5a3', 'bar-in': '#a3bb97',
+    },
+    dark: {
+      bg: '#17110d', page: '#0d0906', surface: '#201813', surface2: '#2b211a', key: '#241b15', daybar: '#2f241c',
+      ink: '#f5ebe2', ink2: '#b5a294', ink3: '#8c7868', hair: '#332821',
+      accent: '#cf9c78', 'accent-ink': '#1a110a', 'accent-soft': '#2b211a',
+      bar: '#4f4033', 'bar-in': '#3f5740',
+    },
+  },
+  rose: {
+    name: 'Rose',
+    light: {
+      bg: '#f9f1f0', page: '#ece0de', surface: '#fffbfa', surface2: '#f2e6e4', key: '#f6ecea', daybar: '#ffffff',
+      ink: '#251a1a', ink2: '#6f5a59', ink3: '#98817f', hair: '#ead9d6',
+      accent: '#8c5a5f', 'accent-ink': '#fffbfa', 'accent-soft': '#f2e3e3',
+      bar: '#cdb5b2', 'bar-in': '#a7bca0',
+    },
+    dark: {
+      bg: '#17100f', page: '#0d0808', surface: '#201816', surface2: '#2b211f', key: '#241a18', daybar: '#2f2421',
+      ink: '#f5eae8', ink2: '#b5a19f', ink3: '#8c7775', hair: '#332724',
+      accent: '#cf8f8f', 'accent-ink': '#1a0d0c', 'accent-soft': '#2b201e',
+      bar: '#4f403c', 'bar-in': '#3f5640',
+    },
+  },
+  mist: {
+    name: 'Mist',
+    light: {
+      bg: '#f2f5f7', page: '#e4e9ed', surface: '#fdfeff', surface2: '#e8eef2', key: '#eef3f6', daybar: '#ffffff',
+      ink: '#1a2229', ink2: '#5c6b76', ink3: '#8595a0', hair: '#dae2e9',
+      accent: '#46657a', 'accent-ink': '#fdfeff', 'accent-soft': '#e3ebf1',
+      bar: '#b9c6d0', 'bar-in': '#94b8ae',
+    },
+    dark: {
+      bg: '#0f1418', page: '#080b0e', surface: '#171e23', surface2: '#212a31', key: '#1c242b', daybar: '#252f36',
+      ink: '#e9eff4', ink2: '#9aa9b5', ink3: '#71818d', hair: '#27313a',
+      accent: '#8db0c9', 'accent-ink': '#0a1218', 'accent-soft': '#1a252d',
+      bar: '#3e4a55', 'bar-in': '#2f5a52',
+    },
+  },
+};
+
+/* money stays consistent across themes so red/green never fights them */
+const MONEY_LIGHT = { pos: '#2e6b4f', 'pos-soft': '#e8f1ea', neg: '#a8463a', 'neg-soft': '#f8e9e5' };
+const MONEY_DARK = { pos: '#7cc49a', 'pos-soft': '#17281f', neg: '#e39a8a', 'neg-soft': '#2e1d19' };
+
+/* Cards sit just above the page: a hairline edge and a quiet shadow. */
+const CARD_SHADOW = {
+  light: '0 1px 2px rgba(30,25,18,.04), 0 5px 14px rgba(30,25,18,.045)',
+  dark: '0 1px 2px rgba(0,0,0,.35), 0 6px 18px rgba(0,0,0,.3)',
+};
+
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+/* auto follows the system; light/dark override it */
+const isDark = () => S.scheme === 'dark' || (S.scheme === 'auto' && darkQuery.matches);
+
+function applyTheme() {
+  const set = THEMES[S.theme][isDark() ? 'dark' : 'light'];
+  const moneySet = isDark() ? MONEY_DARK : MONEY_LIGHT;
+  const root = document.documentElement;
+  Object.keys(set).forEach((k) => root.style.setProperty('--' + k, set[k]));
+  Object.keys(moneySet).forEach((k) => root.style.setProperty('--' + k, moneySet[k]));
+  root.style.setProperty('--card-shadow', isDark() ? CARD_SHADOW.dark : CARD_SHADOW.light);
+  root.style.colorScheme = isDark() ? 'dark' : 'light';
+}
+darkQuery.addEventListener('change', () => { if (S.scheme === 'auto') { applyTheme(); render(); } });
+
+/* ---------- coloured chips ---------- */
+function hexToRgb(hex) {
+  const h = String(hex).replace('#', '');
+  const n = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  return [parseInt(n.slice(0, 2), 16), parseInt(n.slice(2, 4), 16), parseInt(n.slice(4, 6), 16)];
+}
+function mix(hex, target, amount) {
+  const a = hexToRgb(hex);
+  const b = hexToRgb(target);
+  const c = a.map((v, i) => Math.round(v + (b[i] - v) * amount));
+  return '#' + c.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+const luminance = (hex) => {
+  const [r, g, b] = hexToRgb(hex);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+};
+/** Tinted chip: readable on both themes, tinted with the item's colour. */
+function chipVars(hex, subtle) {
+  const base = isDark() ? mix(hex, '#ffffff', 0.3) : mix(hex, '#000000', 0.35);
+  const rgb = hexToRgb(base).join(', ');
+  const alpha = isDark() ? (subtle ? 0.18 : 0.26) : (subtle ? 0.12 : 0.2);
+  return `--chip:${base};--chip-bg:rgba(${rgb},${alpha})`;
+}
+function chipOn(hex) {
+  const base = isDark() ? mix(hex, '#ffffff', 0.28) : mix(hex, '#000000', 0.2);
+  return `--chip:${base};--chip-bg:${base};--chip-ink:${luminance(base) > 0.62 ? '#141414' : '#ffffff'}`;
+}
 
 /* ---------- dates ---------- */
 
@@ -84,6 +336,8 @@ const entryDay = (e) => e.dt.slice(0, 10);
 
 const S = {
   view: 'ledger',
+  theme: 'paper',
+  scheme: 'auto',
   entries: [],
   accounts: [],
   categories: [],
@@ -164,6 +418,8 @@ async function load() {
   S.categories = categories;
   S.settings = Object.fromEntries(settings.map((s) => [s.key, s.value]));
   if (!accountOf(S.settings.defaultAccountId)) S.settings.defaultAccountId = accounts[0] ? accounts[0].id : null;
+  if (S.settings.theme && THEMES[S.settings.theme]) S.theme = S.settings.theme;
+  if (['auto', 'light', 'dark'].includes(S.settings.scheme)) S.scheme = S.settings.scheme;
   if (!S.statAccountId || !accountOf(S.statAccountId)) S.statAccountId = defaultAccountId();
   S.filter.accounts.forEach((id) => { if (!accountOf(id)) S.filter.accounts.delete(id); });
   S.filter.categories.forEach((id) => { if (!categoryOf(id)) S.filter.categories.delete(id); });
@@ -180,9 +436,11 @@ async function seedIfNeeded() {
   const settings = await db.getAll('settings');
   if (settings.some((s) => s.key === 'seeded')) return;
   await db.write(['accounts', 'categories', 'settings'], (s) => {
-    const r = s.accounts.add({ name: 'Cash', currency: 'CLP', pos: 0 });
+    const r = s.accounts.add({ name: 'Cash', currency: 'CLP', pos: 0, color: CHIP_COLORS[0] });
     r.onsuccess = () => s.settings.put({ key: 'defaultAccountId', value: r.result });
-    DEFAULT_CATEGORIES.forEach(([name, kind], i) => s.categories.add({ name, kind, pos: i }));
+    DEFAULT_CATEGORIES.forEach(([name, kind], i) => s.categories.add({
+      name, kind, pos: i, color: CHIP_COLORS[i % CHIP_COLORS.length],
+    }));
     s.settings.put({ key: 'seeded', value: true });
   });
 }
@@ -213,12 +471,14 @@ async function mutate(message, fn) {
 /* ============================== render ============================== */
 
 function render() {
+  applyTheme();
   const v = S.view;
   let html;
   if (v === 'ledger') html = tplLedger();
   else if (v === 'balances') html = tplBalances();
   else if (v === 'stats') html = tplStats();
   else if (v === 'settings') html = tplSettings();
+  else if (v === 'theme') html = tplTheme();
   else if (v === 'accounts') html = tplAccounts();
   else if (v === 'categories') html = tplCategories();
   else html = tplData();
@@ -238,36 +498,32 @@ function entryRow(e) {
   const c = currencyOf(e);
   let title;
   let label;
+  let chipColor;
   let showChip = true;
   if (e.transferId) {
     const other = S.entries.find((x) => x.transferId === e.transferId && x.id !== e.id);
     title = (e.type === 'expense' ? 'To ' : 'From ') + (other ? accountName(other.accountId) : '—');
     label = 'Transfer';
+    chipColor = '#7a7f8c';
   } else {
     label = categoryName(e.categoryId) || 'Uncategorized';
+    chipColor = categoryColor(e.categoryId);
     if (e.description) title = e.description;
     else { title = label; showChip = false; }
   }
-  return `<button class="row" data-act="open" data-id="${e.id}" data-dt="${e.dt}">
-    <span class="rtxt">
-      <span class="rtitle">${esc(title)}</span>
-      <span class="rsub">${showChip ? `<span class="cat">${esc(label)}</span>` : ''}<span class="acct">${esc(accountName(e.accountId))}</span></span>
+  return `<button class="trow" data-act="open" data-id="${e.id}" data-dt="${e.dt}">
+    <span class="tmain">
+      <span class="ttitle">${esc(title)}</span>
+      <span class="tsub">
+        ${showChip ? `<span class="cat" style="${chipVars(chipColor)}">${esc(label)}</span>` : ''}
+        <span class="acct" style="${chipVars(accountColor(e.accountId), true)}">${esc(accountName(e.accountId))}</span>
+      </span>
     </span>
-    <span class="ramt ${e.type === 'income' ? 'pos' : 'neg'}">${signedAmount(e)}<span class="rmeta">${e.dt.slice(11, 16)}${c !== 'CLP' ? ' · ' + c : ''}</span></span>
+    <span class="tside">
+      <span class="tval ${e.type === 'income' ? 'pos' : 'neg'}">${signedAmount(e)}</span>
+      <span class="tcur">${c}</span>
+    </span>
   </button>`;
-}
-
-function dayNet(items) {
-  const by = new Map();
-  for (const e of items) {
-    const c = currencyOf(e);
-    by.set(c, (by.get(c) || 0) + (e.type === 'income' ? e.amountMinor : -e.amountMinor));
-  }
-  const parts = money.CURRENCIES.filter((c) => by.has(c)).map((c) => {
-    const v = by.get(c);
-    return `<span class="${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${money.signed(v, c)}<span class="dcur">${c}</span></span>`;
-  });
-  return `<span class="daynet">${parts.join('<span class="dsep">·</span>')}</span>`;
 }
 
 function tplLedger() {
@@ -285,8 +541,9 @@ function tplLedger() {
   const any = nA + nC > 0;
 
   const body = groups.length
-    ? groups.map((g) => `<div class="day"><span>${dayLabel(g.k)}</span>${dayNet(g.items)}</div><div class="daybar"></div>`
-        + g.items.map(entryRow).join('')).join('')
+    ? groups.map((g) => `
+        <h2 class="sect daylabel">${dayLabel(g.k)}</h2>
+        <div class="card list daycard">${g.items.map(entryRow).join('')}</div>`).join('')
     : `<div class="empty">${any ? 'No entries match these filters.' : 'No entries yet. Tap + to record your first one.'}</div>`;
 
   const hasMore = list.length > shown.length;
@@ -294,8 +551,12 @@ function tplLedger() {
   return `
   <div class="screenhead"><h1>Ledger</h1></div>
   <div class="tools">
-    <button class="chip ${nA ? 'on' : ''}" data-act="filter-accounts">Accounts${nA ? ' · ' + nA : ''}</button>
-    <button class="chip ${nC ? 'on' : ''}" data-act="filter-categories">Categories${nC ? ' · ' + nC : ''}</button>
+    <button class="chip filterpill ${nA ? 'on' : ''}" data-act="filter-accounts">
+      ${icon('wallet', 's')}<span>Accounts${nA ? ' · ' + nA : ''}</span>${icon('caret', 'caret')}
+    </button>
+    <button class="chip filterpill ${nC ? 'on' : ''}" data-act="filter-categories">
+      ${icon('tag', 's')}<span>Categories${nC ? ' · ' + nC : ''}</span>${icon('caret', 'caret')}
+    </button>
     ${any ? '<button class="chip" data-act="clear-filters">Clear</button>' : ''}
   </div>
   ${body}
@@ -399,7 +660,10 @@ function tplStats() {
   </div>
 
   <div class="chips" style="margin-top:12px">
-    ${S.accounts.map((x) => `<button class="chip ${x.id === S.statAccountId ? 'on' : ''}" data-act="stat-account" data-id="${x.id}">${esc(x.name)} · ${x.currency}</button>`).join('')}
+    ${S.accounts.map((x) => {
+      const on = x.id === S.statAccountId;
+      return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(accountColor(x.id)) : chipVars(accountColor(x.id))}" data-act="stat-account" data-id="${x.id}">${esc(x.name)} · ${x.currency}</button>`;
+    }).join('')}
   </div>
 
   <section class="card" style="margin-top:12px">
@@ -461,6 +725,7 @@ function tplSettings() {
   return `
   <div class="screenhead"><h1>Settings</h1></div>
   <div class="card list">
+    <button class="lrow" data-act="go" data-view="theme"><span>Theme</span><span class="lv">${THEMES[S.theme].name} · ${S.scheme === 'auto' ? 'Auto' : S.scheme === 'dark' ? 'Dark' : 'Light'}</span>${icon('chev', 'chev')}</button>
     <button class="lrow" data-act="go" data-view="accounts"><span>Accounts</span><span class="lv">${S.accounts.length}</span>${icon('chev', 'chev')}</button>
     <button class="lrow" data-act="go" data-view="categories"><span>Categories</span><span class="lv">${S.categories.length}</span>${icon('chev', 'chev')}</button>
     <button class="lrow" data-act="go" data-view="data"><span>Data &amp; backup</span><span class="lv">${lastBackupLabel()}</span>${icon('chev', 'chev')}</button>
@@ -469,6 +734,38 @@ function tplSettings() {
     Expense Tracker ${APP_VERSION} · ${BUILD}<br>
     Offline app · data stays on this device
   </p>`;
+}
+
+function tplTheme() {
+  const mode = isDark() ? 'dark' : 'light';
+  return `
+  <header class="subhead">
+    <button class="navbtn" data-act="back" aria-label="Back">${icon('back')}</button>
+    <h1>Theme</h1><span class="spacer"></span>
+  </header>
+
+  <div class="seg" style="margin-bottom:14px">
+    <button class="${S.scheme === 'auto' ? 'on' : ''}" data-act="scheme" data-scheme="auto">Auto</button>
+    <button class="${S.scheme === 'light' ? 'on' : ''}" data-act="scheme" data-scheme="light">Light</button>
+    <button class="${S.scheme === 'dark' ? 'on' : ''}" data-act="scheme" data-scheme="dark">Dark</button>
+  </div>
+
+  <p class="fine" style="margin:0 2px 14px;line-height:1.5">Auto follows your system setting. Muted palettes, chosen so they never fight the red and green amounts.</p>
+
+  <div class="card list">
+    ${Object.keys(THEMES).map((id) => {
+      const t = THEMES[id][mode];
+      return `<button class="theme-row ${S.theme === id ? 'on' : ''}" data-act="set-theme" data-id="${id}">
+        <span class="theme-name">${THEMES[id].name}</span>
+        <span class="theme-swatch" style="background:${t.bg};border-color:${t.hair}">
+          <span class="dot" style="background:${t.surface};border-color:${t.hair}"></span>
+          <span class="dot" style="background:${t.ink}"></span>
+          <span class="dot" style="background:${t.accent}"></span>
+        </span>
+        <span class="theme-check">${S.theme === id ? icon('check') : ''}</span>
+      </button>`;
+    }).join('')}
+  </div>`;
 }
 
 function lastBackupLabel() {
@@ -491,7 +788,7 @@ function tplAccounts() {
       return `<div class="drow" data-id="${a.id}">
         <button class="grip" aria-label="Reorder ${esc(a.name)}">${icon('grip')}</button>
         <button class="dmain" data-act="edit-account" data-id="${a.id}">
-          <div class="dname">${esc(a.name)}</div>
+          <div class="dname"><span class="sw" style="background:${accountColor(a.id)}"></span>${esc(a.name)}</div>
           <div class="dsub">${a.currency} · <span class="${b < 0 ? 'neg' : 'pos'}">${money.money(b, a.currency)}</span></div>
         </button>
         <button class="star ${a.id === S.settings.defaultAccountId ? 'on' : ''}" data-act="star-account" data-id="${a.id}" aria-label="Make default">${icon('star')}</button>
@@ -520,7 +817,7 @@ function tplCategories() {
       <div class="drow" data-id="${c.id}">
         <button class="grip" aria-label="Reorder ${esc(c.name)}">${icon('grip')}</button>
         <button class="dmain" data-act="edit-category" data-id="${c.id}">
-          <div class="dname"><span class="sw" style="background:${colorOf(c.id)};margin-right:7px"></span>${esc(c.name)}</div>
+          <div class="dname"><span class="sw" style="background:${categoryColor(c.id)}"></span>${esc(c.name)}</div>
           <div class="dsub">${count(c.id)} ${count(c.id) === 1 ? 'entry' : 'entries'}</div>
         </button>
         ${icon('chev', 'chev')}
@@ -559,7 +856,9 @@ function openSheet(html) {
   scroller.style.overflow = 'hidden';
   requestAnimationFrame(() => {
     app.classList.add('sheetopen');
-    sheetEl.focus({ preventScroll: true });
+    const auto = sheetEl.querySelector('[data-autofocus]');
+    if (auto) auto.focus({ preventScroll: true });
+    else sheetEl.focus({ preventScroll: true });
   });
 }
 function closeSheet() {
@@ -668,38 +967,67 @@ function entryValid(st) {
   return money.rawToMinor(st.raw, accountCurrency(st.accountId)) > 0 && !!st.categoryId;
 }
 
+const dtLabel = (date, time) => {
+  const [y, m, d] = String(date).split('-').map(Number);
+  const label = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return label + ' · ' + time;
+};
+
+/** Typed text → digits (and at most one decimal separator for USD/EUR). */
+function rawFromInput(text, currency) {
+  const c = money.CUR[currency] || money.CUR.CLP;
+  let s = String(text || '').replace(/[^\d.,]/g, '');
+  if (c.exp === 0) return s.replace(/[.,]/g, '').slice(0, 9);
+  s = s.replace(/,/g, '.');
+  const first = s.indexOf('.');
+  if (first >= 0) s = s.slice(0, first + 1) + s.slice(first + 1).replace(/\./g, '');
+  const parts = s.split('.');
+  const int = (parts[0] || '').slice(0, 9);
+  const frac = parts.length > 1 ? parts[1].slice(0, c.exp) : null;
+  return int + (frac !== null ? '.' + frac : '');
+}
+
+/** The amount input sizes itself to its content (tabular digits). */
+function fitAmount(el) {
+  el.style.width = Math.max(2, (el.value || '').length) + 'ch';
+}
+
 function entryHTML(st) {
   const isTr = st.type === 'transfer';
   const cur = activeCurrency(st);
   const c = money.CUR[cur] || money.CUR.CLP;
-  const keys = c.exp === 0
-    ? ['1', '2', '3', '4', '5', '6', '7', '8', '9', null, '0', '⌫']
-    : ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'];
   const title = st.id ? (isTr ? 'Edit transfer' : 'Edit entry') : (isTr ? 'New transfer' : 'New entry');
   const color = st.type === 'income' ? 'pos' : 'neg';
+  const inputMode = (currency) => ((money.CUR[currency] || money.CUR.CLP).exp > 0 ? 'decimal' : 'numeric');
 
   const amountBlock = isTr
     ? `<div class="tamts">
-         <button class="tamt ${st.active === 'from' ? 'on' : ''}" data-amt="from">
+         <label class="tamt">
            <span class="tk">From amount</span>
-           <span class="tv neg">${sym(accountCurrency(st.fromAccountId))}${money.groupRaw(st.fromRaw, accountCurrency(st.fromAccountId)) || '0'}</span>
+           <input class="tinput neg" id="fromAmt" type="text" autocomplete="off" placeholder="0" data-autofocus
+                  inputmode="${inputMode(accountCurrency(st.fromAccountId))}" value="${money.groupRaw(st.fromRaw, accountCurrency(st.fromAccountId))}" aria-label="From amount">
            <span class="tc">${accountCurrency(st.fromAccountId)}</span>
-         </button>
-         <button class="tamt ${st.active === 'to' ? 'on' : ''}" data-amt="to">
+         </label>
+         <label class="tamt">
            <span class="tk">To amount</span>
-           <span class="tv pos">${sym(accountCurrency(st.toAccountId))}${money.groupRaw(st.toRaw, accountCurrency(st.toAccountId)) || '0'}</span>
+           <input class="tinput pos" id="toAmt" type="text" autocomplete="off" placeholder="0"
+                  inputmode="${inputMode(accountCurrency(st.toAccountId))}" value="${money.groupRaw(st.toRaw, accountCurrency(st.toAccountId))}" aria-label="To amount">
            <span class="tc">${accountCurrency(st.toAccountId)}</span>
-         </button>
+         </label>
        </div>`
     : `<div class="amtrow">
          <span class="asym ${color}" id="asym">${c.symbol}</span>
-         <span class="abig ${color}" id="adigits">${money.groupRaw(st.raw, cur) || '0'}</span>
+         <input class="abig num ${color}" id="amountIn" type="text" autocomplete="off" placeholder="0" data-autofocus
+                inputmode="${inputMode(cur)}" value="${money.groupRaw(st.raw, cur)}" aria-label="Amount">
          <span class="acur" id="acur">${cur}</span>
        </div>`;
 
   const accountChips = isTr ? '' : `<div class="grp"><span class="k">Account</span>
       <div class="chips">
-        ${S.accounts.map((a) => `<button class="chip ${st.accountId === a.id ? 'on' : ''}" data-acct="${a.id}">${esc(a.name)} · ${a.currency}</button>`).join('')}
+        ${S.accounts.map((a) => {
+          const on = st.accountId === a.id;
+          return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(accountColor(a.id)) : chipVars(accountColor(a.id))}" data-acct="${a.id}">${esc(a.name)} · ${a.currency}</button>`;
+        }).join('')}
       </div>
     </div>`;
 
@@ -721,8 +1049,10 @@ function entryHTML(st) {
 
   const catChips = isTr ? '' : `<div class="grp"><span class="k">Category</span>
       <div class="chips">
-        ${S.categories.filter((x) => x.kind === st.type).map((x) =>
-          `<button class="chip ${st.categoryId === x.id ? 'on' : ''}" data-cat="${x.id}">${esc(x.name)}</button>`).join('')}
+        ${S.categories.filter((x) => x.kind === st.type).map((x) => {
+          const on = st.categoryId === x.id;
+          return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(categoryColor(x.id)) : chipVars(categoryColor(x.id))}" data-cat="${x.id}">${esc(x.name)}</button>`;
+        }).join('')}
       </div>
     </div>`;
 
@@ -740,14 +1070,15 @@ function entryHTML(st) {
   </div>
   ${route}
   ${amountBlock}
-  <div class="kp">${keys.map((k) => (k === null
-    ? '<span class="key blank" aria-hidden="true"></span>'
-    : `<button class="key" data-k="${k}">${k === '⌫' ? icon('bksp') : k}</button>`)).join('')}</div>
   ${accountChips}
   ${catChips}
   <div class="meta">
     ${isTr ? '' : `<div class="mrow"><span class="mlabel">Description</span><input type="text" id="descIn" value="${esc(st.description)}" placeholder="Optional" maxlength="120"></div>`}
-    <div class="mrow"><span class="mlabel">Date &amp; time</span><input type="datetime-local" id="dtIn" value="${st.date}T${st.time}"></div>
+    <div class="mrow mrowdate">
+      <span class="mlabel">Date &amp; time</span>
+      <span class="mval" id="dtLabel">${dtLabel(st.date, st.time)}</span>
+      <input type="datetime-local" id="dtIn" value="${st.date}T${st.time}" aria-label="Date and time">
+    </div>
   </div>
   <button class="btn primary" id="saveBtn" ${entryValid(st) ? '' : 'disabled'}>Save</button>
   ${st.id ? `<button class="btn ghost danger" id="delBtn">Delete ${isTr ? 'transfer' : 'entry'}</button>` : ''}`;
@@ -759,53 +1090,24 @@ function openEntry(arg, initialType) {
   currentEntry = st;
 
   const redraw = () => {
+    const y = sheetEl.scrollTop;
     sheetEl.innerHTML = entryHTML(st);
     wire();
     sync();
+    sheetEl.scrollTop = y;
+    const el = st.type === 'transfer' ? $('#fromAmt', sheetEl) : $('#amountIn', sheetEl);
+    if (el) el.focus({ preventScroll: true });
   };
 
   const sync = () => {
-    const cur = activeCurrency(st);
-    if (st.type === 'transfer') {
-      const f = $('[data-amt="from"] .tv', sheetEl);
-      const t = $('[data-amt="to"] .tv', sheetEl);
-      if (f) f.textContent = sym(accountCurrency(st.fromAccountId)) + (money.groupRaw(st.fromRaw, accountCurrency(st.fromAccountId)) || '0');
-      if (t) t.textContent = sym(accountCurrency(st.toAccountId)) + (money.groupRaw(st.toRaw, accountCurrency(st.toAccountId)) || '0');
-      $$('[data-amt]', sheetEl).forEach((b) => b.classList.toggle('on', b.dataset.amt === st.active));
-    } else {
-      const d = $('#adigits', sheetEl);
-      if (d) { d.textContent = money.groupRaw(st.raw, cur) || '0'; d.className = 'abig ' + (st.type === 'income' ? 'pos' : 'neg'); }
-      const s = $('#asym', sheetEl);
-      if (s) { s.textContent = sym(cur); s.className = 'asym ' + (st.type === 'income' ? 'pos' : 'neg'); }
-      const cc = $('#acur', sheetEl);
-      if (cc) cc.textContent = cur;
-    }
     const b = $('#saveBtn', sheetEl);
     if (b) b.disabled = !entryValid(st);
-  };
-
-  const press = (k) => {
-    const cur = activeCurrency(st);
-    const field = st.type === 'transfer' ? (st.active === 'from' ? 'fromRaw' : 'toRaw') : 'raw';
-    let v = st[field];
-    const exp = (money.CUR[cur] || money.CUR.CLP).exp;
-    if (k === '⌫') v = v.slice(0, -1);
-    else if (k === '.') { if (exp > 0 && !v.includes('.')) v = (v || '0') + '.'; }
-    else {
-      if (v === '0') v = '';
-      if (exp === 0) { if (v.length >= 9) return; v += k; }
-      else {
-        const dot = v.indexOf('.');
-        if (dot >= 0 && v.length - dot - 1 >= exp) return;
-        if (v.replace('.', '').length >= 9) return;
-        v += k;
-      }
-    }
-    st[field] = v;
-    if (st.type === 'transfer') {
-      if (field === 'toRaw') st.toTouched = true;
-      else if (!st.toTouched && accountCurrency(st.fromAccountId) === accountCurrency(st.toAccountId)) st.toRaw = v;
-    }
+    const s = $('#asym', sheetEl);
+    if (s) s.className = 'asym ' + (st.type === 'income' ? 'pos' : 'neg');
+    const a = $('#amountIn', sheetEl);
+    if (a) { a.className = 'abig num ' + (st.type === 'income' ? 'pos' : 'neg'); fitAmount(a); }
+    const cc = $('#acur', sheetEl);
+    if (cc) cc.textContent = activeCurrency(st);
   };
 
   const wire = () => {
@@ -826,7 +1128,43 @@ function openEntry(arg, initialType) {
       redraw();
     });
 
-    $$('.key', sheetEl).forEach((b) => b.onclick = () => { press(b.dataset.k); sync(); });
+    const amountIn = $('#amountIn', sheetEl);
+    if (amountIn) {
+      amountIn.oninput = () => {
+        st.raw = rawFromInput(amountIn.value, accountCurrency(st.accountId));
+        amountIn.value = st.raw;
+        fitAmount(amountIn);
+        sync();
+      };
+      amountIn.onblur = () => {
+        amountIn.value = money.groupRaw(st.raw, accountCurrency(st.accountId));
+        fitAmount(amountIn);
+      };
+    }
+
+    const fromAmt = $('#fromAmt', sheetEl);
+    const toAmt = $('#toAmt', sheetEl);
+    if (fromAmt) {
+      fromAmt.oninput = () => {
+        st.fromRaw = rawFromInput(fromAmt.value, accountCurrency(st.fromAccountId));
+        fromAmt.value = st.fromRaw;
+        if (!st.toTouched && accountCurrency(st.fromAccountId) === accountCurrency(st.toAccountId)) {
+          st.toRaw = st.fromRaw;
+          if (toAmt) toAmt.value = st.toRaw;
+        }
+        sync();
+      };
+      fromAmt.onblur = () => { fromAmt.value = money.groupRaw(st.fromRaw, accountCurrency(st.fromAccountId)); };
+    }
+    if (toAmt) {
+      toAmt.oninput = () => {
+        st.toTouched = true;
+        st.toRaw = rawFromInput(toAmt.value, accountCurrency(st.toAccountId));
+        toAmt.value = st.toRaw;
+        sync();
+      };
+      toAmt.onblur = () => { toAmt.value = money.groupRaw(st.toRaw, accountCurrency(st.toAccountId)); };
+    }
 
     $$('[data-acct]', sheetEl).forEach((b) => b.onclick = () => {
       const next = Number(b.dataset.acct);
@@ -843,8 +1181,7 @@ function openEntry(arg, initialType) {
 
     $$('[data-amt]', sheetEl).forEach((b) => b.onclick = () => { st.active = b.dataset.amt; redraw(); });
 
-    $$('[data-pick]', sheetEl).forEach((b) => b.onclick = () => {
-      const which = b.dataset.pick;
+    $$('[data-pick]', sheetEl).forEach((b) => b.onclick = () => {      const which = b.dataset.pick;
       openAccountPicker(which === 'from' ? 'From account' : 'To account',
         which === 'from' ? st.fromAccountId : st.toAccountId,
         (id) => {
@@ -859,7 +1196,12 @@ function openEntry(arg, initialType) {
     const dtIn = $('#dtIn', sheetEl);
     if (dtIn) dtIn.onchange = () => {
       const v = dtIn.value || '';
-      if (v.length >= 16) { st.date = v.slice(0, 10); st.time = v.slice(11, 16); }
+      if (v.length >= 16) {
+        st.date = v.slice(0, 10);
+        st.time = v.slice(11, 16);
+        const lbl = $('#dtLabel', sheetEl);
+        if (lbl) lbl.textContent = dtLabel(st.date, st.time);
+      }
     };
     const descIn = $('#descIn', sheetEl);
     if (descIn) descIn.oninput = () => { st.description = descIn.value; };
@@ -901,6 +1243,11 @@ function openEntry(arg, initialType) {
   openSheet(entryHTML(st));
   wire();
   sync();
+  const first = st.type === 'transfer' ? $('#fromAmt', sheetEl) : $('#amountIn', sheetEl);
+  if (first) {
+    first.focus({ preventScroll: true });
+    try { const n = first.value.length; first.setSelectionRange(n, n); } catch (_) { /* unsupported */ }
+  }
 }
 
 async function saveEntry(st) {
@@ -968,7 +1315,10 @@ function openFilterAccounts() {
       <div class="shead"><h2>Accounts</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
       <p class="fine" style="margin:0 2px 12px">Show entries from these accounts only.</p>
       <div class="chips">
-        ${S.accounts.map((a) => `<button class="chip ${S.filter.accounts.has(a.id) ? 'on' : ''}" data-fa="${a.id}">${esc(a.name)} · ${a.currency}</button>`).join('')}
+        ${S.accounts.map((a) => {
+          const on = S.filter.accounts.has(a.id);
+          return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(accountColor(a.id)) : chipVars(accountColor(a.id))}" data-fa="${a.id}">${esc(a.name)} · ${a.currency}</button>`;
+        }).join('')}
       </div>
       <div class="btnrow">
         <button class="btn ghost" id="fClear">Clear</button>
@@ -996,11 +1346,17 @@ function openFilterCategories() {
       <div class="shead"><h2>Categories</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="k" style="margin-top:14px">Expense</div>
       <div class="chips" style="margin:10px 0 4px">
-        ${exp.map((c) => `<button class="chip ${S.filter.categories.has(c.id) ? 'on' : ''}" data-fc="${c.id}">${esc(c.name)}</button>`).join('')}
+        ${exp.map((c) => {
+          const on = S.filter.categories.has(c.id);
+          return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(categoryColor(c.id)) : chipVars(categoryColor(c.id))}" data-fc="${c.id}">${esc(c.name)}</button>`;
+        }).join('')}
       </div>
       <div class="k" style="margin-top:18px">Income</div>
       <div class="chips" style="margin:10px 0 4px">
-        ${inc.map((c) => `<button class="chip ${S.filter.categories.has(c.id) ? 'on' : ''}" data-fc="${c.id}">${esc(c.name)}</button>`).join('')}
+        ${inc.map((c) => {
+          const on = S.filter.categories.has(c.id);
+          return `<button class="chip colored ${on ? 'on' : ''}" style="${on ? chipOn(categoryColor(c.id)) : chipVars(categoryColor(c.id))}" data-fc="${c.id}">${esc(c.name)}</button>`;
+        }).join('')}
       </div>
       <div class="btnrow">
         <button class="btn ghost" id="fClear">Clear</button>
@@ -1020,6 +1376,14 @@ function openFilterCategories() {
 
 /* ============================== category + account sheets ============================== */
 
+function colorPicker(selected) {
+  return `<div class="grp" style="margin-top:18px"><span class="k">Colour</span>
+    <div class="swatches">
+      ${CHIP_COLORS.map((hex) => `<button class="swatch ${hex === selected ? 'on' : ''}" style="background:${hex}" data-color="${hex}" aria-label="Colour ${hex}"></button>`).join('')}
+    </div>
+  </div>`;
+}
+
 function openCategory(id) {
   const c = categoryOf(id);
   if (!c) return;
@@ -1031,6 +1395,7 @@ function openCategory(id) {
     <div class="grab"></div>
     <div class="shead"><h2>Category</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
     <div class="mrow"><span class="mlabel">Name</span><input id="catName" type="text" value="${esc(c.name)}" maxlength="40"></div>
+    ${colorPicker(categoryColor(id))}
     <div class="mrow"><span class="mlabel">Entries</span><span class="mv">${used}</span></div>
     <button class="btn ghost" id="mergeBtn" ${others.length ? '' : 'disabled'}>Merge into another category</button>
     <button class="btn ghost danger" id="delCat">Delete category</button>
@@ -1038,6 +1403,10 @@ function openCategory(id) {
 
   const nameInput = $('#catName', sheetEl);
   nameInput.oninput = () => { c.name = nameInput.value; };
+  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
+    c.color = b.dataset.color;
+    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === c.color));
+  });
   const commit = async () => {
     const name = String(c.name || '').trim();
     const clash = S.categories.some((x) => x.id !== id && x.kind === c.kind && x.name.toLowerCase() === name.toLowerCase());
@@ -1046,7 +1415,7 @@ function openCategory(id) {
       snack(!name ? 'A category needs a name' : 'That name is already used');
       return;
     }
-    await db.write('categories', (s) => s.put(Object.assign({}, categoryOf(id), { name })));
+    await db.write('categories', (s) => s.put(Object.assign({}, categoryOf(id), { name, color: c.color })));
     closeSheet();
     await load();
     render();
@@ -1098,20 +1467,26 @@ function openAccount(id) {
       <div class="shead"><h2>New account</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="mrow"><span class="mlabel">Name</span><input id="acName" type="text" placeholder="Account name" maxlength="30"></div>
       <div class="mrow"><span class="mlabel">Currency</span>
-        <select id="acCur" style="text-align:right;flex:1;font-size:14px;appearance:none">
+        <select id="acCur" style="text-align:right;flex:1;font-size:16.5px;appearance:none">
           ${money.CURRENCIES.map((c) => `<option value="${c}">${c}</option>`).join('')}
         </select>
       </div>
+      ${colorPicker(CHIP_COLORS[S.accounts.length % CHIP_COLORS.length])}
       <button class="btn primary" id="acSave" disabled>Add account</button>
       <p class="fine">Currency cannot be changed later.</p>`);
     const name = $('#acName', sheetEl);
     const save = $('#acSave', sheetEl);
+    let picked = CHIP_COLORS[S.accounts.length % CHIP_COLORS.length];
+    $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
+      picked = b.dataset.color;
+      $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === picked));
+    });
     name.oninput = () => { save.disabled = !name.value.trim(); };
     save.onclick = async () => {
       const value = name.value.trim();
       if (S.accounts.some((a) => a.name.toLowerCase() === value.toLowerCase())) { snack('An account with that name exists'); return; }
       const pos = S.accounts.reduce((m, a) => Math.max(m, a.pos), -1) + 1;
-      await db.write('accounts', (s) => s.add({ name: value, currency: $('#acCur', sheetEl).value, pos }));
+      await db.write('accounts', (s) => s.add({ name: value, currency: $('#acCur', sheetEl).value, pos, color: picked }));
       closeSheet();
       await load();
       render();
@@ -1129,6 +1504,7 @@ function openAccount(id) {
     <div class="grab"></div>
     <div class="shead"><h2>${esc(a.name)}</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
     <div class="mrow"><span class="mlabel">Name</span><input id="acName" type="text" value="${esc(a.name)}" maxlength="30"></div>
+    ${colorPicker(accountColor(id))}
     <div class="mrow"><span class="mlabel">Currency</span><span class="mv">${a.currency}</span></div>
     <div class="mrow"><span class="mlabel">Entries</span><span class="mv">${used}</span></div>
     <div class="mrow"><span class="mlabel">Balance</span><span class="mv ${bal < 0 ? 'neg' : 'pos'}">${money.money(bal, a.currency)}</span></div>
@@ -1137,6 +1513,10 @@ function openAccount(id) {
 
   const nameInput = $('#acName', sheetEl);
   nameInput.oninput = () => { a.name = nameInput.value; };
+  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
+    a.color = b.dataset.color;
+    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === a.color));
+  });
   $('.xbtn', sheetEl).onclick = async () => {
     const name = String(a.name || '').trim();
     if (!name || S.accounts.some((x) => x.id !== id && x.name.toLowerCase() === name.toLowerCase())) {
@@ -1145,7 +1525,7 @@ function openAccount(id) {
       render();
       return;
     }
-    await db.write('accounts', (s) => s.put(Object.assign({}, accountOf(id), { name })));
+    await db.write('accounts', (s) => s.put(Object.assign({}, accountOf(id), { name, color: a.color })));
     closeSheet();
     await load();
     render();
@@ -1170,14 +1550,20 @@ function openAddCategory() {
     <div class="shead"><h2>New category</h2><button class="xbtn" data-close aria-label="Close">${icon('close')}</button></div>
     <div class="mrow"><span class="mlabel">Name</span><input id="ncName" type="text" placeholder="Category name" maxlength="40"></div>
     <div class="mrow"><span class="mlabel">Type</span>
-      <select id="ncKind" style="text-align:right;flex:1;font-size:14px;appearance:none">
+      <select id="ncKind" style="text-align:right;flex:1;font-size:16.5px;appearance:none">
         <option value="expense" ${S.catKind === 'expense' ? 'selected' : ''}>Expense</option>
         <option value="income" ${S.catKind === 'income' ? 'selected' : ''}>Income</option>
       </select>
     </div>
+    ${colorPicker(CHIP_COLORS[S.categories.length % CHIP_COLORS.length])}
     <button class="btn primary" id="ncSave" disabled>Add category</button>`);
   const name = $('#ncName', sheetEl);
   const save = $('#ncSave', sheetEl);
+  let picked = CHIP_COLORS[S.categories.length % CHIP_COLORS.length];
+  $$('[data-color]', sheetEl).forEach((b) => b.onclick = () => {
+    picked = b.dataset.color;
+    $$('[data-color]', sheetEl).forEach((x) => x.classList.toggle('on', x.dataset.color === picked));
+  });
   name.oninput = () => { save.disabled = !name.value.trim(); };
   $$('[data-close], .xbtn', sheetEl).forEach((b) => b.onclick = () => { closeSheet(); render(); });
   save.onclick = async () => {
@@ -1188,7 +1574,7 @@ function openAddCategory() {
       return;
     }
     const pos = S.categories.filter((c) => c.kind === kind).reduce((m, c) => Math.max(m, c.pos), -1) + 1;
-    await db.write('categories', (s) => s.add({ name: value, kind, pos }));
+    await db.write('categories', (s) => s.add({ name: value, kind, pos, color: picked }));
     S.catKind = kind;
     closeSheet();
     await load();
@@ -1430,6 +1816,20 @@ function wire() {
     if (act === 'open') { openEntry(Number(t.dataset.id)); return; }
     if (act === 'go') { S.view = t.dataset.view; render(); scroller.scrollTop = 0; return; }
     if (act === 'back') { S.view = 'settings'; render(); scroller.scrollTop = 0; return; }
+    if (act === 'set-theme') {
+      S.theme = t.dataset.id;
+      applyTheme();
+      await setSetting('theme', S.theme);
+      render();
+      return;
+    }
+    if (act === 'scheme') {
+      S.scheme = t.dataset.scheme;
+      applyTheme();
+      await setSetting('scheme', S.scheme);
+      render();
+      return;
+    }
     if (act === 'stat-mode') { S.statMode = t.dataset.mode; S.statAnchor = TODAY; render(); return; }
     if (act === 'stat-account') { S.statAccountId = Number(t.dataset.id); render(); return; }
     if (act === 'period-prev') { shiftPeriod(-1); render(); return; }
@@ -1483,6 +1883,7 @@ async function boot() {
     await db.open();
     await seedIfNeeded();
     await load();
+    applyTheme();
     render();
   } catch (err) {
     view.innerHTML = '<div class="empty">Storage is not available in this browser. Try opening the app outside private browsing.</div>';

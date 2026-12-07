@@ -26,12 +26,14 @@ Approved 2026-12-06. Derived from `FEATURE-INVENTORY.md` (old app), the settled 
 
 ## Data model (IndexedDB `expenses-v2`, version 1)
 
-`accounts` — `{ id, name, currency, pos }`
+`accounts` — `{ id, name, currency, pos, color? }`
   - `currency` ∈ CLP | USD | EUR, immutable after creation.
   - `pos` orders accounts in pickers.
+  - `color` is a `#rrggbb` hex chosen in the account sheet; falls back to a palette entry.
 
-`categories` — `{ id, name, kind, pos }`
+`categories` — `{ id, name, kind, pos, color? }`
   - `kind` ∈ `expense` | `income`. Names unique per kind, case-insensitive.
+  - `color` is a `#rrggbb` hex chosen in the category sheet; falls back to a palette entry.
 
 `entries` — `{ id, type, amountMinor, accountId, categoryId|null, dt, description, transferId? }`
   - `type` ∈ `expense` | `income`; always positive `amountMinor` (type carries the sign).
@@ -40,46 +42,67 @@ Approved 2026-12-06. Derived from `FEATURE-INVENTORY.md` (old app), the settled 
   - Transfers: two entries sharing `transferId` (one expense, one income), with independent
     `amountMinor` so cross-currency transfers are exact.
 
-`settings` — `{ key, value }`: `defaultAccountId`, `lastBackup`, `seeded`.
+`settings` — `{ key, value }`: `defaultAccountId`, `lastBackup`, `seeded`, `theme`, `scheme`.
+  - `theme` is one of the twelve palette ids (default `paper`).
+  - `scheme` is `auto` | `light` | `dark` (default `auto`, which follows the OS).
 
 Indexes: `entries.dt`, `entries.accountId`. All entries are loaded into memory on boot
 (200–5,000 is trivial); pagination is a render limit, not a query limit.
 
 ## Views
 
-**Ledger** — continuous list, newest first, grouped by local day.
-  - Day header: day label + one net per currency (`−$96.050 CLP · +$100.00 USD`), 15 px title,
-    white 4 px bar inset to the row separators.
-  - Rows: description (or category), category chip + account, signed coloured amount, time.
-  - Filters: Accounts and Categories chips, each opening its own sheet, each with its own
-    scoped `Clear`; a global `Clear` chip appears in the toolbar when anything is filtered.
+**Ledger** — newest first, grouped into one card per local day.
+  - Day label: small uppercase section heading (`TODAY`, `FRI, DEC 4`), like the currency
+    headings on Balances. No daily totals.
+  - Each day is a card; rows inside it are separated by hairlines.
+  - Row: description (or category name) + signed coloured amount on the first line, category
+    and account chips on the second, currency code under the amount. Time is used for sorting
+    only and is never shown.
+  - Filters: Accounts and Categories pills, each with an icon and a caret, opening its own
+    sheet; a global `Clear` chip appears in the toolbar when anything is filtered. Pills are
+    bold only while selected.
   - 50 per page, `Showing N of M entries` + `Show N more`.
   - FAB opens the entry sheet.
 
-**Stats** — Week / Month / Year segmented control (ISO weeks, Monday start), account chip row
-  (defaults to the starred account), period card with In/Out/Net, expense donut with a category
-  legend, income bars. Transfers are never income or spending.
+**Stats** — Week / Month / Year segmented control (ISO weeks, Monday start), coloured account
+  chip row (defaults to the starred account), period card with In/Out/Net, expense donut with a
+  category legend, income bars. Transfers are never income or spending.
 
 **Balances** — accounts grouped by currency with a per-currency total; sign-coloured.
 
-**Settings** — Accounts / Categories / Data & backup, plus the version footer.
-  - Accounts: default star, inline edit sheet, drag reorder, delete blocked when entries exist.
-  - Categories: rename, merge into another (moves entries, then removes the source), delete,
-    drag reorder. Reserved names are not needed — transfers are not a category in v2.
+**Settings** — Theme / Accounts / Categories / Data & backup, plus the version footer.
+  - Theme: Auto / Light / Dark plus the twelve palettes; the choice is stored in settings.
+  - Accounts: default star, colour swatches, inline edit sheet, drag reorder, delete blocked
+    when entries exist.
+  - Categories: colour swatches, rename, merge into another (moves entries, then removes the
+    source), delete, drag reorder. Reserved names are not needed — transfers are not a category.
   - Data: Export to Excel, Export as CSV, Save a full backup, Restore from a backup.
     Restore accepts both the v2 format and a v1 (old app) backup, converting the latter.
     Old-format restores convert `amount` → `amountMinor`, category names → ids, and turn
     `account.opening` into an entry.
 
+## Theming
+
+Twelve muted palettes — Paper, Slate, Sand, Sage, Clay, Ink, Moss, Plum, Ocean, Copper, Rose,
+Mist — each with a light and a dark variant, plus an Auto / Light / Dark mode switch. Money
+colours (red/green) are fixed across palettes so an amount never fights its theme. Palettes are
+applied as CSS variables on `<html>`; the choice is stored in settings and survives reload.
+Cards are one component: hairline border plus a single soft shadow.
+
 ## Entry sheet
 
-Order: type → amount + keypad → account → category → description → date & time → save.
+Order: type → amount → account → category → description → date & time → save.
   - Type selector is colour-coded (expense red, income green, transfer accent).
-  - Keypad has no `00`; CLP leaves a blank slot so `0` is centred; USD/EUR get a decimal key.
+  - The amount is a plain text field driven by the system keyboard: `inputmode="numeric"` for
+    CLP (no decimal key), `inputmode="decimal"` for USD/EUR. No custom keypad.
+  - The amount is focused as soon as the sheet opens, so the keyboard comes up immediately,
+    and again after a type or account change.
+  - Digits are kept raw while typing and grouped on blur (`12.480`, `1,234.50`).
   - Changing to an account with a different currency clears the typed amount.
-  - Transfers: From/To accounts above the two amounts; each amount labelled with its currency;
-    same-currency amounts mirror unless the To field was edited.
-  - Date & time is a `datetime-local` (sorting uses it).
+  - Transfers: From/To accounts above the two amount fields, each with its own currency
+    keyboard; same-currency amounts mirror unless the To field was edited.
+  - Date & time shows as right-aligned text (`Dec 6, 2026 · 21:38`) with a transparent native
+    `datetime-local` on top — Safari ignores `text-align` on the native control.
 
 ## Money rules
 

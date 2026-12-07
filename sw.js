@@ -1,7 +1,7 @@
 // Expense Tracker v2 — offline shell.
 // Stale-while-revalidate: the cached copy is served instantly and refreshed in the
 // background, so a new build shows up on the second open.
-const CACHE = 'expenses-v2-20261206';
+const CACHE = 'expenses-v21-20261207';
 const ASSETS = [
   './',
   './index.html',
