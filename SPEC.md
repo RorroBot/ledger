@@ -29,11 +29,11 @@ Approved 2026-12-06. Derived from `FEATURE-INVENTORY.md` (old app), the settled 
 `accounts` — `{ id, name, currency, pos, color? }`
   - `currency` ∈ CLP | USD | EUR, immutable after creation.
   - `pos` orders accounts in pickers.
-  - `color` is a `#rrggbb` hex chosen in the account sheet; falls back to a palette entry.
+  - `color` is a `#rrggbb` hex from the account's colour picker (24 presets + custom); a new account gets a random unused preset.
 
 `categories` — `{ id, name, kind, pos, color? }`
   - `kind` ∈ `expense` | `income`. Names unique per kind, case-insensitive.
-  - `color` is a `#rrggbb` hex chosen in the category sheet; falls back to a palette entry.
+  - `color` is a `#rrggbb` hex from the category's colour picker (24 presets + custom); a new category gets a random unused preset.
 
 `entries` — `{ id, type, amountMinor, accountId, categoryId|null, dt, description, transferId? }`
   - `type` ∈ `expense` | `income`; always positive `amountMinor` (type carries the sign).
@@ -88,6 +88,10 @@ Mist — each with a light and a dark variant, plus an Auto / Light / Dark mode 
 colours (red/green) are fixed across palettes so an amount never fights its theme. Palettes are
 applied as CSS variables on `<html>`; the choice is stored in settings and survives reload.
 Cards are one component: hairline border plus a single soft shadow.
+
+Categories and accounts each carry a colour: a 24-swatch grid of muted presets plus a native
+colour picker for anything else. New items are assigned a random preset that is not already in
+use; records without a colour fall back to a palette entry by id.
 
 ## Entry sheet
 
