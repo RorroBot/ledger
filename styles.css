@@ -52,6 +52,8 @@
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0}
+/* No double-tap zoom; panning and the system keyboard still work as usual. */
+html,body{touch-action:manipulation}
 body{
   background:var(--page);color:var(--ink);
   font:15px/1.42 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
