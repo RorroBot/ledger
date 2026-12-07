@@ -302,9 +302,15 @@ function chipVars(hex, subtle) {
   const alpha = isDark() ? (subtle ? 0.18 : 0.26) : (subtle ? 0.12 : 0.2);
   return `--chip:${base};--chip-bg:rgba(${rgb},${alpha})`;
 }
+/** A selected chip is a solid pill with white text — darken the colour until white reads. */
 function chipOn(hex) {
-  const base = isDark() ? mix(hex, '#ffffff', 0.28) : mix(hex, '#000000', 0.2);
-  return `--chip:${base};--chip-bg:${base};--chip-ink:${luminance(base) > 0.62 ? '#141414' : '#ffffff'}`;
+  let t = 0.18;
+  let base = mix(hex, '#000000', t);
+  while (t < 0.86 && luminance(base) > 0.40) {
+    t += 0.07;
+    base = mix(hex, '#000000', t);
+  }
+  return `--chip:${base};--chip-bg:${base};--chip-ink:#ffffff`;
 }
 
 /** Repaint a chip in place — class alone is not enough, the colours are inline vars. */
